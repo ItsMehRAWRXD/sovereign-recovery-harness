@@ -1,0 +1,35 @@
+{
+  "name": "sovereign-copilot",
+  "displayName": "Sovereign Copilot Engine",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.75.0" },
+  "activationEvents": [ "onLanguage:powershell", "onLanguage:javascript", "onLanguage:python", "onLanguage:cpp", "onLanguage:csharp" ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "sovereign.inlineHeal", "title": "Sovereign AI: Heal Code Buffer" },
+      { "command": "sovereign.toggleWatcher", "title": "Sovereign AI: Toggle Background Watcher" },
+      { "command": "sovereign.showDashboard", "title": "Sovereign AI: Show Cluster Dashboard" }
+    ],
+    "configuration": {
+      "title": "Sovereign Copilot",
+      "properties": {
+        "sovereign.enableAutoHeal": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically heal code on save"
+        },
+        "sovereign.healerPath": {
+          "type": "string",
+          "default": "C:\\RawrXD\\SovereignCopilot\\src\\SovereignLocalHealer.ps1",
+          "description": "Path to the zero-dependency healer script"
+        },
+        "sovereign.debounceMs": {
+          "type": "number",
+          "default": 500,
+          "description": "Debounce window before triggering heal"
+        }
+      }
+    }
+  }
+}

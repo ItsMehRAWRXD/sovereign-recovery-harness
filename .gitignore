@@ -1,0 +1,27 @@
+# Sovereign Recovery Harness Framework - .gitignore
+
+# Test artifacts and runtime data
+SwarmTest/NODE-*/InboundStream/*
+SwarmTest/NODE-*/Backups/*
+SwarmTest/NODE-*/*.log
+SwarmTest/NODE-*/*.csv
+
+# Logs
+*.log
+*.siem
+sovereign_local_siem.log
+
+# Temporary files
+*.tmp
+*.bak
+__*.txt
+
+# OS artifacts
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Build outputs
+bin/
+obj/
+node_modules/
