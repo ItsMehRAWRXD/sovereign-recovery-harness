@@ -1,8 +1,15 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "critical": false,
-  "releaseNotes": "Initial release — Sovereign Recovery Harness v2.0.0",
-  "changelog": "Full framework with self-updater, beacon collector, anomaly detection, health checks, and reporting.",
-  "files": [],
+  "releaseNotes": "Demo update: Self-updater verified working end-to-end",
+  "changelog": "Updated SovereignSelfUpdater.ps1 URL path to correct GitHub location. Verified live manifest fetch, version comparison, and update cycle.",
+  "files": [
+    {
+      "targetPath": "SovereignSelfUpdater.ps1",
+      "url": "https://raw.githubusercontent.com/ItsMehRAWRXD/sovereign-recovery-harness/main/SovereignRecovery/SovereignSelfUpdater.ps1",
+      "hash": "",
+      "size": 0
+    }
+  ],
   "patches": []
 }
