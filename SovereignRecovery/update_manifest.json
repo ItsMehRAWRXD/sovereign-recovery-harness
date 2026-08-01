@@ -1,0 +1,8 @@
+{
+  "version": "2.0.0",
+  "critical": false,
+  "releaseNotes": "Initial release — Sovereign Recovery Harness v2.0.0",
+  "changelog": "Full framework with self-updater, beacon collector, anomaly detection, health checks, and reporting.",
+  "files": [],
+  "patches": []
+}
