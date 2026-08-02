@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sovereign Swarm Dashboard</title>
+<style>
+:root { --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --ok:#4ade80; --warn:#fbbf24; --err:#f87171; }
+* { box-sizing:border-box; }
+body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); margin:0; padding:24px; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:16px; }
+h1 { margin:0 0 8px; color:var(--accent); font-size:22px; }
+.sub { color:var(--muted); font-size:13px; margin-bottom:16px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; }
+.metric { text-align:center; padding:16px; background:rgba(255,255,255,0.03); border-radius:8px; }
+.metric .val { font-size:32px; font-weight:700; }
+.metric .lbl { font-size:12px; color:var(--muted); margin-top:4px; }
+.ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--err); }
+table { width:100%; border-collapse:collapse; margin-top:12px; }
+th,td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--border); font-size:13px; }
+th { color:var(--accent); font-weight:600; }
+tr:hover { background:rgba(255,255,255,0.03); }
+button { background:var(--accent); color:#0f172a; border:none; padding:8px 16px; border-radius:6px; font-weight:600; cursor:pointer; }
+button:hover { opacity:0.9; }
+#log { font-family:monospace; font-size:12px; color:var(--muted); white-space:pre-wrap; max-height:200px; overflow:auto; background:rgba(0,0,0,0.2); padding:12px; border-radius:6px; margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Sovereign Swarm Dashboard</h1>
+<div class="sub">Polling <span id="apiUrl">http://localhost:8080</span> every 3s</div>
+<div class="grid">
+<div class="metric"><div class="val" id="totalArchives">-</div><div class="lbl">Total Archives</div></div>
+<div class="metric"><div class="val" id="totalPending">-</div><div class="lbl">Total Pending</div></div>
+<div class="metric"><div class="val" id="onlineNodes">-</div><div class="lbl">Online Nodes</div></div>
+<div class="metric"><div class="val" id="healthRate">-</div><div class="lbl">Health Rate</div></div>
+</div>
+</div>
+
+<div class="card">
+<h1>Node Status</h1>
+<table>
+<thead><tr><th>Node</th><th>Status</th><th>Archives</th><th>Pending</th><th>Last Telemetry</th></tr></thead>
+<tbody id="nodeTable"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h1>Actions</h1>
+<button onclick="refresh()">Refresh Now</button>
+<button onclick="ingest()">Ingest Sample</button>
+<button onclick="shutdown()">Shutdown Backend</button>
+<div id="log"></div>
+</div>
+
+<script>
+const API = 'http://localhost:8080';
+let pollTimer = null;
+
+function log(msg) {
+    const el = document.getElementById('log');
+    el.textContent += `[${new Date().toLocaleTimeString()}] ${msg}\n`;
+    el.scrollTop = el.scrollHeight;
+}
+
+async function refresh() {
+    try {
+        const res = await fetch(`${API}/status`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        document.getElementById('totalArchives').textContent = data.TotalArchives ?? '-';
+        document.getElementById('totalPending').textContent = data.TotalPending ?? '-';
+        const nodes = data.Nodes ?? [];
+        const online = nodes.filter(n => n.Pending >= 0).length;
+        document.getElementById('onlineNodes').textContent = `${online} / ${nodes.length}`;
+        const rate = nodes.length > 0 ? Math.round((online / nodes.length) * 100) : 0;
+        const rateEl = document.getElementById('healthRate');
+        rateEl.textContent = `${rate}%`;
+        rateEl.className = 'val ' + (rate >= 95 ? 'ok' : rate >= 70 ? 'warn' : 'err');
+
+        const tbody = document.getElementById('nodeTable');
+        tbody.innerHTML = '';
+        for (const n of nodes) {
+            const tr = document.createElement('tr');
+            const statusClass = n.Pending === 0 ? 'ok' : 'warn';
+            tr.innerHTML = `<td>${n.NodeId}</td><td class="${statusClass}">ONLINE</td><td>${n.Archives}</td><td>${n.Pending}</td><td>${n.LastTelemetry ?? 'N/A'}</td>`;
+            tbody.appendChild(tr);
+        }
+        log('Status refreshed');
+    } catch (e) {
+        log(`Refresh failed: ${e.message}`);
+    }
+}
+
+async function ingest() {
+    try {
+        const payload = { NodeId: 'NODE-01', Script: "Write-Host 'Dashboard ingest test'" };
+        const res = await fetch(`${API}/ingest`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        log(`Ingest: ${data.status} | ${data.file}`);
+    } catch (e) {
+        log(`Ingest failed: ${e.message}`);
+    }
+}
+
+async function shutdown() {
+    if (!confirm('Shutdown Sovereign backend?')) return;
+    try {
+        const res = await fetch(`${API}/shutdown`, { method: 'POST' });
+        const data = await res.json();
+        log(`Shutdown: ${data.status}`);
+        clearInterval(pollTimer);
+    } catch (e) {
+        log(`Shutdown failed: ${e.message}`);
+    }
+}
+
+refresh();
+pollTimer = setInterval(refresh, 3000);
+</script>
+</body>
+</html>

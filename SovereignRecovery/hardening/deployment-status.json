@@ -1,0 +1,40 @@
+{
+  "components": {
+    "totalModules": 88,
+    "syntaxValid": 85,
+    "signedModules": 0
+  },
+  "health": {
+    "checkCount": 0,
+    "diskFreeGB": 25.9,
+    "latestAlert": null,
+    "diskFreePercent": 2.78,
+    "totalAlerts": 0,
+    "passedChecks": 0,
+    "lastUpdated": null,
+    "overall": "UNKNOWN",
+    "performanceMonitorExists": true,
+    "failedChecks": 0
+  },
+  "ci": {
+    "taskLastRunTime": null,
+    "taskNextRunTime": null,
+    "recentReports": null,
+    "taskRegistered": false,
+    "taskState": "NotRegistered"
+  },
+  "generatedAt": "2026-08-01T17:50:32.6153667Z",
+  "frameworkVersion": "2.1.0",
+  "hostname": "FCUKED",
+  "hardening": {
+    "schemaValidatorExists": true,
+    "codeSigningCertExists": false,
+    "syntheticAuditTotal": 18,
+    "syntheticAuditPassRate": 100.0,
+    "wdacEnforced": false,
+    "constrainedLanguageMode": false,
+    "executionPolicy": "RemoteSigned",
+    "wdacPolicyExists": false,
+    "syntheticAuditPassed": 18
+  }
+}

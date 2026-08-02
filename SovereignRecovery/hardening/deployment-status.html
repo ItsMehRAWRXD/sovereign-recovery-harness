@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html><head><title>SovereignRecovery Deployment Status</title>
+<meta charset="utf-8">
+<style>
+body{font-family:Segoe UI,sans-serif;background:#0d1117;color:#c9d1d9;padding:20px;margin:0}
+h1{color:#00ff88;border-bottom:2px solid #00ff88}
+h2{color:#58a6ff;margin-top:30px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px;margin:10px 0}
+.metric-big{font-size:32px;font-weight:700}
+.metric-label{font-size:12px;color:#8b949e;text-transform:uppercase}
+.pass{color:#00ff88}.fail{color:#ff3366}.warn{color:#fbbf24}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+th,td{padding:8px;text-align:left;border-bottom:1px solid #30363d}
+th{background:#21262d;color:#58a6ff}
+.status-healthy{color:#00ff88}.status-degraded{color:#fbbf24}.status-critical{color:#ff3366}
+</style></head><body>
+<h1>SovereignRecovery Deployment Status</h1>
+<p>Generated: 2026-08-01T17:50:32.6153667Z | Host: FCUKED</p>
+
+<div class="card">
+  <div class="metric-label">Overall Health</div>
+  <div class="metric-big" style="color:#8b949e">UNKNOWN</div>
+</div>
+
+<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+  <div class="card">
+    <div class="metric-label">Modules</div>
+    <div class="metric-big">88</div>
+    <div class="metric-label">Signed: 0</div>
+  </div>
+  <div class="card">
+    <div class="metric-label">Synthetic Audit</div>
+    <div class="metric-big pass">100%</div>
+    <div class="metric-label">18/18 passed</div>
+  </div>
+  <div class="card">
+    <div class="metric-label">WDAC</div>
+    <div class="metric-big warn">AUDIT</div>
+    <div class="metric-label">ExecPolicy: RemoteSigned</div>
+  </div>
+  <div class="card">
+    <div class="metric-label">Disk Free</div>
+    <div class="metric-big fail">2.78%</div>
+    <div class="metric-label">25.9 GB</div>
+  </div>
+</div>
+
+<h2>Health Checks</h2>
+<table>
+<tr><th>Check</th><th>Status</th><th>Detail</th></tr></table>
+
+<h2>Hardening Components</h2>
+<table>
+<tr><th>Component</th><th>Status</th></tr>
+<tr><td>Code Signing Certificate</td><td class="fail">MISSING</td></tr>
+<tr><td>WDAC Policy</td><td class="fail">MISSING</td></tr>
+<tr><td>Schema Validator</td><td class="pass">PRESENT</td></tr>
+<tr><td>Performance Monitor</td><td class="pass">PRESENT</td></tr>
+<tr><td>CI Task Registered</td><td class="warn">NOT REGISTERED</td></tr>
+</table>
+
+<h2>CI Recent Reports</h2>
+<table>
+<tr><th>File</th><th>Timestamp</th></tr></table>
+
+</body></html>

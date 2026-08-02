@@ -1,0 +1,131 @@
+# C:\RawrXD\SovereignRecovery\hardening\siem-queries\Splunk-SovereignHealth.spl
+# Splunk Search Processing Language (SPL) queries for SovereignRecovery telemetry
+# Source: docs/INTEGRATION_SPEC.md v2.1.0
+
+# ─── Query 1: Health Status Overview (Last 24h) ───────────────────────
+# Shows overall health trend, pass/fail ratios, and degraded modules
+
+index=sovereign source="*health.json" OR sourcetype=sovereign:health
+| eval _time=strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%QZ")
+| stats latest(overall) as current_status,
+        count(eval(checks.pass=true)) as total_passed,
+        count(eval(checks.pass=false)) as total_failed,
+        dc(checks.name) as unique_modules
+        by _time
+| eval health_score=round((total_passed / (total_passed + total_failed)) * 100, 2)
+| table _time, current_status, health_score, total_passed, total_failed, unique_modules
+| sort -_time
+
+# ─── Query 2: Module-Level Failure Drill-Down ────────────────────────
+# Identifies which specific modules are failing and why
+
+index=sovereign source="*health.json" OR sourcetype=sovereign:health
+| eval _time=strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%QZ")
+| mvexpand checks
+| eval module=checks.name,
+       passed=checks.pass,
+       detail=checks.detail,
+       duration_ms=checks.durationMs
+| search passed=false
+| stats count as failure_count,
+        values(detail) as error_messages,
+        avg(duration_ms) as avg_duration,
+        max(duration_ms) as max_duration
+        by module
+| eval avg_duration=round(avg_duration, 2)
+| sort -failure_count
+| table module, failure_count, avg_duration, max_duration, error_messages
+
+# ─── Query 3: Circuit Breaker Open Events ────────────────────────────
+# Tracks when circuit breakers tripped and which metrics triggered them
+
+index=sovereign source="*performance_alerts.jsonl" OR sourcetype=sovereign:alerts
+| eval _time=strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%QZ")
+| search severity="critical"
+| stats count as alert_count,
+        values(threshold) as threshold_value,
+        avg(value) as avg_value,
+        max(value) as peak_value
+        by metric, node
+| eval avg_value=round(avg_value, 2)
+| sort -alert_count
+| table metric, node, alert_count, threshold_value, avg_value, peak_value
+
+# ─── Query 4: Schema Validation Failures ─────────────────────────────
+# Detects modules producing non-compliant output
+
+index=sovereign source="*SovereignServerBackend*" OR sourcetype=sovereign:backend
+| eval _time=strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%QZ")
+| search status_code=422 OR error="Schema validation failed"
+| stats count as rejection_count,
+        values(details) as validation_errors,
+        earliest(_time) as first_seen,
+        latest(_time) as last_seen
+        by source_ip, user_agent
+| eval first_seen=strftime(first_seen, "%Y-%m-%d %H:%M:%S"),
+       last_seen=strftime(last_seen, "%Y-%m-%d %H:%M:%S")
+| sort -rejection_count
+| table source_ip, rejection_count, first_seen, last_seen, validation_errors
+
+# ─── Query 5: GPU Thermal / Utilization Timechart ────────────────────
+# Visualizes GPU health trends over time
+
+index=sovereign source="*GpuTelemetry*" OR sourcetype=sovereign:gpu
+| eval _time=strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%QZ")
+| mvexpand Devices
+| eval device=Devices.Device,
+       utilization=toint(replace(Devices.GpuUtilization, "%", "")),
+       temperature=toint(replace(Devices.Temperature, "C", "")),
+       status=Devices.Status
+| timechart span=5m avg(utilization) as avg_util, avg(temperature) as avg_temp by device
+| eval avg_util=round(avg_util, 1), avg_temp=round(avg_temp, 1)
+
+# ─── Query 6: SIEM Ingestion Volume & Latency ──────────────────────
+# Monitors pipeline health: events per minute, ingestion lag
+
+index=sovereign sourcetype=sovereign:siem
+| eval _time=strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%QZ")
+| eval ingest_lag=round((now() - _time) / 60, 2)
+| timechart span=1m count as events_per_min, avg(ingest_lag) as avg_lag_min
+| eval avg_lag_min=round(avg_lag_min, 2)
+
+# ─── Query 7: Swarm Node Health Matrix ───────────────────────────────
+# Real-time view of all registered swarm nodes and their status
+
+index=sovereign source="*swarm*" OR sourcetype=sovereign:swarm
+| eval _time=strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%QZ")
+| mvexpand nodes
+| eval node_name=nodes.name,
+       node_address=nodes.address,
+       node_health=nodes.health,
+       node_lastseen=nodes.lastSeen
+| stats latest(node_health) as current_health,
+        latest(node_lastseen) as last_seen,
+        count as pulse_count
+        by node_name, node_address
+| eval last_seen=strptime(last_seen, "%Y-%m-%dT%H:%M:%S.%QZ"),
+       minutes_since=round((now() - last_seen) / 60, 1)
+| eval status=case(
+    current_health="healthy" AND minutes_since < 5, "HEALTHY",
+    current_health="healthy" AND minutes_since >= 5, "STALE",
+    current_health="degraded", "DEGRADED",
+    current_health="unreachable", "OFFLINE",
+    true(), "UNKNOWN"
+)
+| table node_name, node_address, current_health, status, minutes_since, pulse_count
+| sort status, -minutes_since
+
+# ─── Query 8: NTP Clock Skew Detection ───────────────────────────────
+# Flags systems with chronos desynchronization
+
+index=sovereign source="*NtpClock*" OR sourcetype=sovereign:ntp
+| eval _time=strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%QZ")
+| eval drift_abs=abs(DriftMs)
+| stats latest(DriftMs) as current_drift,
+        max(drift_abs) as max_drift,
+        avg(drift_abs) as avg_drift,
+        count(eval(Status="CRITICAL_SKEW_DETECTED")) as skew_events
+        by node
+| eval avg_drift=round(avg_drift, 2)
+| sort -skew_events
+| table node, current_drift, max_drift, avg_drift, skew_events

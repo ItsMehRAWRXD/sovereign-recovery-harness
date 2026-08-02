@@ -1,0 +1,182 @@
+// C:\RawrXD\SovereignRecovery\hardening\siem-queries\Sentinel-SovereignHealth.kql
+// Azure Sentinel / Microsoft Defender XDR KQL queries for SovereignRecovery telemetry
+// Source: docs/INTEGRATION_SPEC.md v2.1.0
+
+// ─── Query 1: Health Status Overview (Last 24h) ─────────────────────
+// Shows overall health trend, pass/fail ratios, and degraded modules
+
+SovereignHealth_CL
+| where TimeGenerated > ago(24h)
+| extend overall = tostring(parse_json(RawData).overall),
+         checks = parse_json(RawData).checks,
+         timestamp = todatetime(parse_json(RawData).timestamp)
+| summarize total_passed=countif(tobool(checks.pass) == true),
+            total_failed=countif(tobool(checks.pass) == false),
+            unique_modules=dcount(tostring(checks.name)),
+            latest_status=arg_max(timestamp, overall)
+            by bin(TimeGenerated, 5m)
+| extend health_score = round((total_passed * 1.0 / (total_passed + total_failed)) * 100, 2)
+| project TimeGenerated, latest_status, health_score, total_passed, total_failed, unique_modules
+| order by TimeGenerated desc
+
+// ─── Query 2: Module-Level Failure Drill-Down ───────────────────────
+// Identifies which specific modules are failing and why
+
+SovereignHealth_CL
+| where TimeGenerated > ago(24h)
+| extend checks = parse_json(RawData).checks
+| mv-expand checks
+| extend module = tostring(checks.name),
+         passed = tobool(checks.pass),
+         detail = tostring(checks.detail),
+         duration_ms = toint(checks.durationMs)
+| where passed == false
+| summarize failure_count=count(),
+            error_messages=make_set(detail),
+            avg_duration=avg(duration_ms),
+            max_duration=max(duration_ms)
+            by module
+| extend avg_duration = round(avg_duration, 2)
+| order by failure_count desc
+| project module, failure_count, avg_duration, max_duration, error_messages
+
+// ─── Query 3: Circuit Breaker Open Events ────────────────────────────
+// Tracks when circuit breakers tripped and which metrics triggered them
+
+SovereignAlerts_CL
+| where TimeGenerated > ago(24h)
+| extend severity = tostring(parse_json(RawData).severity),
+         metric = tostring(parse_json(RawData).metric),
+         value = todouble(parse_json(RawData).value),
+         threshold = todouble(parse_json(RawData).threshold),
+         node = tostring(parse_json(RawData).node)
+| where severity == "critical"
+| summarize alert_count=count(),
+            threshold_value=max(threshold),
+            avg_value=avg(value),
+            peak_value=max(value)
+            by metric, node
+| extend avg_value = round(avg_value, 2)
+| order by alert_count desc
+| project metric, node, alert_count, threshold_value, avg_value, peak_value
+
+// ─── Query 4: Schema Validation Failures ─────────────────────────────
+// Detects modules producing non-compliant output
+
+SovereignBackend_CL
+| where TimeGenerated > ago(24h)
+| extend status_code = toint(parse_json(RawData).status_code),
+         error = tostring(parse_json(RawData).error),
+         details = parse_json(RawData).details,
+         source_ip = tostring(parse_json(RawData).source_ip)
+| where status_code == 422 or error contains "Schema validation failed"
+| summarize rejection_count=count(),
+            validation_errors=make_set(tostring(details)),
+            first_seen=min(TimeGenerated),
+            last_seen=max(TimeGenerated)
+            by source_ip
+| project source_ip, rejection_count, first_seen, last_seen, validation_errors
+| order by rejection_count desc
+
+// ─── Query 5: GPU Thermal / Utilization Timechart ────────────────────
+// Visualizes GPU health trends over time
+
+SovereignGpu_CL
+| where TimeGenerated > ago(4h)
+| extend Devices = parse_json(RawData).Devices
+| mv-expand Devices
+| extend device = tostring(Devices.Device),
+         utilization = toint(replace("%", "", tostring(Devices.GpuUtilization))),
+         temperature = toint(replace("C", "", tostring(Devices.Temperature))),
+         status = tostring(Devices.Status)
+| summarize avg_util=avg(utilization), avg_temp=avg(temperature) by device, bin(TimeGenerated, 5m)
+| extend avg_util = round(avg_util, 1), avg_temp = round(avg_temp, 1)
+| order by TimeGenerated, device
+| render timechart with (title="GPU Health Trends", ytitle="Utilization % / Temperature C")
+
+// ─── Query 6: SIEM Ingestion Volume & Latency ──────────────────────
+// Monitors pipeline health: events per minute, ingestion lag
+
+SovereignSiem_CL
+| where TimeGenerated > ago(1h)
+| extend ingest_time = todatetime(parse_json(RawData).timestamp),
+         event_id = tostring(parse_json(RawData).id)
+| extend ingest_lag_min = round((TimeGenerated - ingest_time) / 1m, 2)
+| summarize events_per_min=count(), avg_lag=avg(ingest_lag_min) by bin(TimeGenerated, 1m)
+| extend avg_lag = round(avg_lag, 2)
+| order by TimeGenerated
+| render timechart with (title="SIEM Ingestion Pipeline Health")
+
+// ─── Query 7: Swarm Node Health Matrix ───────────────────────────────
+// Real-time view of all registered swarm nodes and their status
+
+SovereignSwarm_CL
+| where TimeGenerated > ago(1h)
+| extend nodes = parse_json(RawData).nodes
+| mv-expand nodes
+| extend node_name = tostring(nodes.name),
+         node_address = tostring(nodes.address),
+         node_health = tostring(nodes.health),
+         node_lastseen = todatetime(nodes.lastSeen)
+| summarize current_health=arg_max(TimeGenerated, node_health),
+            last_seen=max(node_lastseen),
+            pulse_count=count()
+            by node_name, node_address
+| extend minutes_since = round((now() - last_seen) / 1m, 1)
+| extend status = case(
+    current_health == "healthy" and minutes_since < 5, "HEALTHY",
+    current_health == "healthy" and minutes_since >= 5, "STALE",
+    current_health == "degraded", "DEGRADED",
+    current_health == "unreachable", "OFFLINE",
+    "UNKNOWN"
+)
+| project node_name, node_address, current_health, status, minutes_since, pulse_count
+| order by status asc, minutes_since desc
+
+// ─── Query 8: NTP Clock Skew Detection ───────────────────────────
+// Flags systems with chronos desynchronization
+
+SovereignNtp_CL
+| where TimeGenerated > ago(24h)
+| extend DriftMs = toint(parse_json(RawData).DriftMs),
+         Status = tostring(parse_json(RawData).Status),
+         node = tostring(parse_json(RawData).node)
+| extend drift_abs = abs(DriftMs)
+| summarize current_drift=arg_max(TimeGenerated, DriftMs),
+            max_drift=max(drift_abs),
+            avg_drift=avg(drift_abs),
+            skew_events=countif(Status == "CRITICAL_SKEW_DETECTED")
+            by node
+| extend avg_drift = round(avg_drift, 2)
+| order by skew_events desc
+| project node, current_drift, max_drift, avg_drift, skew_events
+
+// ─── Query 9: PE Integrity Failure Timeline ──────────────────────────
+// Tracks binary integrity audit failures over time
+
+SovereignIntegrity_CL
+| where TimeGenerated > ago(7d)
+| extend Status = tostring(parse_json(RawData).Status),
+         Path = tostring(parse_json(RawData).Path),
+         Architecture = tostring(parse_json(RawData).Architecture)
+| where Status != "INTEGRITY_VERIFIED"
+| summarize failure_count=count(),
+            affected_paths=make_set(Path),
+            architectures=make_set(Architecture)
+            by bin(TimeGenerated, 1h)
+| order by TimeGenerated desc
+| render timechart with (title="PE Integrity Failures Over Time")
+
+// ─── Query 10: WEF Forwarder Health ─────────────────────────────────
+// Monitors Windows Event Forwarding channel health
+
+Event
+| where Source == "SovereignRecovery"
+| where TimeGenerated > ago(24h)
+| summarize event_count=count(),
+            levels=make_set(EventLevelName),
+            latest_event=max(TimeGenerated)
+            by Computer
+| extend minutes_since_last = round((now() - latest_event) / 1m, 1)
+| project Computer, event_count, levels, latest_event, minutes_since_last
+| order by minutes_since_last desc

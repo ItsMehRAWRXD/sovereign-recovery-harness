@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html><head><title>Sovereign Report</title>
+<meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+body{font-family:Segoe UI,sans-serif;background:#0d1117;color:#c9d1d9;padding:20px;margin:0}
+h1{color:#00ff88;border-bottom:2px solid #00ff88}
+h2{color:#58a6ff;margin-top:30px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+th,td{padding:8px;text-align:left;border-bottom:1px solid #30363d}
+th{background:#161b22;color:#00ff88}
+.pass{color:#00ff88}.fail{color:#ff3366}
+.card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.metric-big{font-size:32px;font-weight:700;color:#00ff88}
+.metric-label{font-size:12px;color:#8b949e;text-transform:uppercase}
+</style></head><body>
+<h1>Sovereign Recovery Report</h1>
+<p>Generated: 2026-08-01 19:28:46</p>
+
+<div class="grid">
+  <div class="card">
+    <div class="metric-label">Health Status</div>
+    <div class="metric-big">UNKNOWN</div>
+  </div>
+  <div class="card">
+    <div class="metric-label">Total Beacons Ingested</div>
+    <div class="metric-big">24</div>
+  </div>
+  <div class="card">
+    <div class="metric-label">Active Panels</div>
+    <div class="metric-big">1</div>
+  </div>
+  <div class="card">
+    <div class="metric-label">Anomalies (Last 10)</div>
+    <div class="metric-big">0</div>
+  </div>
+</div>
+
+<h2>Beacon Activity (Last 24 Hours)</h2>
+<div class="card"><canvas id="hourlyChart" height="120"></canvas></div>
+
+<h2>Top Beacon Actions</h2>
+<table><tr><th>Layer:Action</th><th>Count</th></tr><tr><td>:</td><td>1</td></tr><tr><td>PANEL_ALTERATION:PAYLOAD_BUILDER:ENGINE_MENU_OPEN</td><td>1</td></tr><tr><td>PANEL_ALTERATION:PAYLOAD_BUILDER:COMPRESS</td><td>1</td></tr><tr><td>PANEL_ALTERATION:PAYLOAD_BUILDER:DECOMPRESS</td><td>1</td></tr><tr><td>PANEL_ALTERATION:PAYLOAD_BUILDER:TEXT_DECRYPT</td><td>1</td></tr><tr><td>PANEL_ALTERATION:PAYLOAD_BUILDER:FILE_SELECT</td><td>1</td></tr><tr><td>PANEL_ALTERATION:PAYLOAD_BUILDER:STUB_CONFIG_CLEAR</td><td>1</td></tr><tr><td>PANEL_ALTERATION:PAYLOAD_BUILDER:BOT_GENERATE</td><td>1</td></tr><tr><td>PANEL_ALTERATION:PAYLOAD_BUILDER:FILES_SELECT</td><td>1</td></tr><tr><td>PANEL_ALTERATION:PAYLOAD_BUILDER:TEST_BEACON</td><td>1</td></tr></table><h2>Top Panels</h2><table><tr><th>Panel</th><th>Pulses</th></tr><tr><td>PAYLOAD_BUILDER</td><td>23</td></tr></table><h2>Health Checks</h2><table><tr><th>Check</th><th>Status</th><th>Detail</th></tr></table><h2>Recent Metrics</h2><table><tr><th>Metric</th><th>Avg</th><th>Max</th><th>Count</th></tr></table><h2>Recent Anomalies</h2><table><tr><th>Time</th><th>Metric</th><th>Value</th><th>Z-Score</th></tr></table>
+<script>
+const ctx = document.getElementById('hourlyChart').getContext('2d');
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: [
+  "2026-08-01 17:00",
+  "unknown"
+],
+    datasets: [{
+      label: 'Beacons / Hour',
+      data: [
+  23,
+  1
+],
+      borderColor: '#00ff88',
+      backgroundColor: 'rgba(0,255,136,0.1)',
+      tension: 0.3,
+      fill: true,
+      pointRadius: 3
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: '#8b949e' }, grid: { color: '#30363d' } },
+      y: { ticks: { color: '#8b949e' }, grid: { color: '#30363d' }, beginAtZero: true }
+    }
+  }
+});
+</script>
+</body></html>

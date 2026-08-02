@@ -1,0 +1,22 @@
+{
+  "BackupDirectory": "C:\\RawrXD\\Backups",
+  "InboundStreamPath": "C:\\RawrXD\\InboundStream",
+  "MaxLogRotation": 25,
+  "Encoding": "utf8",
+  "AutoHealQuotes": true,
+  "SwarmNodes": ["NODE-01", "NODE-02", "NODE-03"],
+  "SwarmRoot": "C:\\RawrXD\\SwarmTest",
+  "BackendPort": 8080,
+  "AuthToken": null,
+  "AlertThresholdPending": 50,
+  "AlertThresholdArchiveMin": 1,
+  "CompactionMaxBackupFiles": 50,
+  "CompactionMaxSiemBytes": 10485760,
+  "CompactionMaxReportBytes": 20971520,
+  "HeartbeatIntervalSeconds": 15,
+  "HeartbeatStaleThresholdSeconds": 60,
+  "NodeAgentWatchIntervalMs": 500,
+  "NodeAgentDaemon": true,
+  "EnableSecurityGate": true,
+  "DisallowedCommands": ["Invoke-Expression", "iex", "Start-Process", "net", "useradd"]
+}

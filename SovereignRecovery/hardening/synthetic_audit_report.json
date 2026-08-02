@@ -1,0 +1,198 @@
+{
+  "passRate": 100.0,
+  "passed": 18,
+  "results": [
+    {
+      "actualValid": false,
+      "testName": "PE_MissingRequired_Status",
+      "schema": "PeIntegrityAudit",
+      "errors": [
+        "Missing required field: Status"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3417803Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "PE_InvalidEnum_Status",
+      "schema": "PeIntegrityAudit",
+      "errors": [
+        "Status value 'COMPROMISED' not in allowed enum"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3426201Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "PE_InvalidPathPattern",
+      "schema": "PeIntegrityAudit",
+      "errors": [
+        "Path value '\\\\network\\\\share\\\\test.exe' does not match pattern ^[A-Za-z]:\\\\.*\\.(exe|dll|sys)$"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3431895Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "PE_TimestampTooEarly",
+      "schema": "PeIntegrityAudit",
+      "errors": [
+        "Timestamp value 1000000000 < minimum 1609459200"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3437337Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": true,
+      "testName": "PE_ValidPayload",
+      "schema": "PeIntegrityAudit",
+      "errors": [],
+      "timestamp": "2026-08-01T17:46:58.3443220Z",
+      "expectedValid": true,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "TEL_MissingRequired_pid",
+      "schema": "ServerBackendTelemetry",
+      "errors": [
+        "Missing required field: pid"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3448983Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "TEL_InvalidLevel",
+      "schema": "ServerBackendTelemetry",
+      "errors": [
+        "level value 'TRACE' not in allowed enum"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3454312Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "TEL_InvalidIdPattern",
+      "schema": "ServerBackendTelemetry",
+      "errors": [
+        "id value 'not-hex-id' does not match pattern ^[a-f0-9]{16}$"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3459250Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "TEL_InvalidVersionPattern",
+      "schema": "ServerBackendTelemetry",
+      "errors": [
+        "version value 'v2.1' does not match pattern ^\\d+\\.\\d+\\.\\d+$"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3466062Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": true,
+      "testName": "TEL_ValidPayload",
+      "schema": "ServerBackendTelemetry",
+      "errors": [],
+      "timestamp": "2026-08-01T17:46:58.3477458Z",
+      "expectedValid": true,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "GPU_MissingDevices",
+      "schema": "GpuTopologyReport",
+      "errors": [
+        "Missing required field: Devices"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3480837Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "GPU_InvalidVramFormat",
+      "schema": "GpuTopologyReport",
+      "errors": [
+        "Devices[].TotalVram value '32GB' does not match pattern ^\\d+MB$"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3501351Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "GPU_InvalidTemperatureFormat",
+      "schema": "GpuTopologyReport",
+      "errors": [
+        "Devices[].Temperature value '65F' does not match pattern ^\\d+C$"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3508205Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": true,
+      "testName": "GPU_ValidPayload",
+      "schema": "GpuTopologyReport",
+      "errors": [],
+      "timestamp": "2026-08-01T17:46:58.3515100Z",
+      "expectedValid": true,
+      "passed": true
+    },
+    {
+      "actualValid": false,
+      "testName": "EDGE_NullPayload",
+      "schema": "PeIntegrityAudit",
+      "errors": [
+        "Missing required field: Path",
+        "Missing required field: Timestamp",
+        "Missing required field: ValidPE",
+        "Missing required field: Status"
+      ],
+      "timestamp": "2026-08-01T17:46:58.3517856Z",
+      "expectedValid": false,
+      "passed": true
+    },
+    {
+      "actualValid": true,
+      "testName": "EDGE_ExtraFieldsIgnored",
+      "schema": "PeIntegrityAudit",
+      "errors": [],
+      "timestamp": "2026-08-01T17:46:58.3521562Z",
+      "expectedValid": true,
+      "passed": true
+    },
+    {
+      "actualValid": true,
+      "testName": "EDGE_UnicodeInMessage",
+      "schema": "ServerBackendTelemetry",
+      "errors": [],
+      "timestamp": "2026-08-01T17:46:58.3526186Z",
+      "expectedValid": true,
+      "passed": true
+    },
+    {
+      "actualValid": true,
+      "testName": "EDGE_LargeContextObject",
+      "schema": "ServerBackendTelemetry",
+      "errors": [],
+      "timestamp": "2026-08-01T17:46:58.3530870Z",
+      "expectedValid": true,
+      "passed": true
+    }
+  ],
+  "timestamp": "2026-08-01T17:46:58.3547996Z",
+  "failed": 0,
+  "totalTests": 18
+}

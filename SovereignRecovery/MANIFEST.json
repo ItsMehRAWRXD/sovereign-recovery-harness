@@ -1,0 +1,25 @@
+{
+  "name": "Sovereign Recovery Harness",
+  "version": "2.0.0",
+  "modules": 63,
+  "powershellVersion": "7.2+",
+  "dependencies": [],
+  "endpoints": {
+    "dashboard": "http://localhost:8080",
+    "api": "http://localhost:8080/api/status",
+    "metrics": "http://localhost:9090/metrics",
+    "telemetry": "http://localhost:8081/ingest"
+  },
+  "layers": {
+    "entry": ["SovereignMain","SovereignOneClick","SovereignCli","SovereignInstaller"],
+    "monitoring": ["SovereignHealthCheck","SovereignHeartbeat","SovereignMetricsCollector","SovereignMetricsAggregator","SovereignMetricsExporter","SovereignDashboard","SovereignAnomalyDetector","SovereignTelemetrySink"],
+    "reliability": ["SovereignCircuitBreaker","SovereignRateLimiter","SovereignFailoverManager","SovereignProcessGuardian","SovereignWatchdog","SovereignAutoScaler","SovereignResourceGovernor"],
+    "data": ["SovereignBackupEngine","SovereignBackupVerifier","SovereignReplicationEngine","SovereignArchiveManager","SovereignLogRotator","SovereignStorageEngine","SovereignVersionControl"],
+    "security": ["SovereignCryptoVault","SovereignIdentityProvider","SovereignSessionManager","SovereignSecretRotator","SovereignPolicyEngine","SovereignComplianceScanner"],
+    "coordination": ["SovereignClusterManager","SovereignSwarmOrchestrator","SovereignNodeRegistry","SovereignTaskScheduler","SovereignJobQueue","SovereignEventBus","SovereignStateMachine"],
+    "networking": ["SovereignServerBackend","SovereignApiGateway","SovereignWebSocketBridge","SovereignLoadBalancer","SovereignNotificationRouter"],
+    "operations": ["SovereignPatchManager","SovereignMigrationEngine","SovereignConfigManager","SovereignFeatureFlags","SovereignSchemaValidator","SovereignDiagnostics","SovereignReportGenerator","SovereignDataPipeline"],
+    "testing": ["SovereignTestHarness","SovereignLocalHealer"],
+    "utilities": ["SovereignTraceCollector","SovereignPluginHost","SovereignDependencyResolver","SovereignModuleIndex","SovereignLockManager","SovereignStreamProcessor","SovereignAlertEngine","SovereignAuditTrail","SovereignBootstrapper","SovereignCanaryDeployer"]
+  }
+}

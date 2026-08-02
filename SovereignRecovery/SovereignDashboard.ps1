@@ -18,7 +18,22 @@ function Get-ClusterSnapshot {
             $InboundPath = Join-Path $NodeDir.FullName "InboundStream"
             $Archives = if (Test-Path $BackupPath) { (Get-ChildItem $BackupPath -Filter "patch_rec_#*.ps1" -ErrorAction SilentlyContinue).Count } else { 0 }
             $Pending = if (Test-Path $InboundPath) { (Get-ChildItem $InboundPath -Filter "*.txt" -ErrorAction SilentlyContinue).Count } else { 0 }
-            $Nodes += [PSCustomObject]@{ Name = $NodeDir.Name; Archives = $Archives; Pending = $Pending; Status = "ONLINE" }
+            $NodeStatus = "ONLINE"
+            $NodeName = $NodeDir.Name
+            $ProcPattern = if ($NodeName -match '^node_(\d+)$') { "sovereign_node_$($matches[1])" } else { $NodeName }
+            $RunningProcs = Get-Process | Where-Object { $_.ProcessName -like "*$ProcPattern*" -or $_.ProcessName -match 'sovereign|harness|recovery' } -ErrorAction SilentlyContinue
+            if (-not $RunningProcs) {
+                $HeartbeatFile = Join-Path $NodeDir.FullName "heartbeat.txt"
+                if (Test-Path $HeartbeatFile) {
+                    $LastBeat = (Get-Item $HeartbeatFile).LastWriteTimeUtc
+                    if (([DateTime]::UtcNow - $LastBeat).TotalMinutes -gt 5) {
+                        $NodeStatus = "OFFLINE"
+                    }
+                } else {
+                    $NodeStatus = "UNKNOWN"
+                }
+            }
+            $Nodes += [PSCustomObject]@{ Name = $NodeName; Archives = $Archives; Pending = $Pending; Status = $NodeStatus }
         }
     }
     return $Nodes
