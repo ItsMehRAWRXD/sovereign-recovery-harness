@@ -8,7 +8,7 @@
 #>
 param(
     [Parameter(Position=0)]
-    [ValidateSet('init','start','stop','status','backup','health','dashboard','alert','repair','test','migrate','report','update','update-apply','update-daemon','help')]
+    [ValidateSet('init','start','stop','status','backup','health','dashboard','alert','repair','test','migrate','report','update','update-apply','update-daemon','update-config','update-status','update-reset','help')]
     [string]$Action = 'help',
     [Parameter(ValueFromRemainingArguments=$true)]
     [string[]]$ExtraArgs

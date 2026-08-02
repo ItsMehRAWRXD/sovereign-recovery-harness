@@ -1,28 +1,38 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-    Sovereign Self-Updater - Zero-dependency auto-update engine.
+    Sovereign Self-Updater - Config-driven auto-update engine.
 .DESCRIPTION
     Checks a remote manifest for newer versions, downloads verified
     updates, applies them atomically with automatic rollback on failure,
-    and restarts the framework. Designed for air-gapped or online use.
+    and restarts the framework. All settings pulled from SovereignConfigManager
+    with CLI overrides. Fully customizable at runtime.
 .PARAMETER CheckOnly
     Only check for updates without applying them.
 .PARAMETER Force
     Apply update even if version is same or downgrade.
 .PARAMETER Source
-    Update source URL or local path. Default: GitHub releases manifest.
+    Override update source URL or local path.
 .PARAMETER Daemon
     Run as a background loop checking periodically.
 .PARAMETER IntervalMinutes
-    How often to check when running as daemon (default: 60).
+    Override check interval in minutes.
+.PARAMETER Configure
+    Interactive mode to set update config keys.
+.PARAMETER Status
+    Show current update configuration.
+.PARAMETER Reset
+    Reset all update config to defaults.
 #>
 param(
     [switch]$CheckOnly,
     [switch]$Force,
-    [string]$Source = 'https://raw.githubusercontent.com/ItsMehRAWRXD/sovereign-recovery-harness/main/SovereignRecovery/update_manifest.json',
+    [string]$Source = '',
     [switch]$Daemon,
-    [int]$IntervalMinutes = 60
+    [int]$IntervalMinutes = -1,
+    [switch]$Configure,
+    [switch]$Status,
+    [switch]$Reset
 )
 
 $BaseDir = 'C:\RawrXD\SovereignRecovery'
@@ -31,6 +41,107 @@ $RollbackDir = "$BaseDir\rollback"
 $UpdateLog = "$BaseDir\logs\update.log"
 $ManifestCache = "$BaseDir\update_manifest_cache.json"
 $CurrentVersion = '2.0.0'
+
+# Load config from SovereignConfigManager
+. "$BaseDir\SovereignConfigManager.ps1"
+
+# Defaults (used when no config file exists)
+$defaultConfig = @{
+    update_source = 'https://raw.githubusercontent.com/ItsMehRAWRXD/sovereign-recovery-harness/main/SovereignRecovery/update_manifest.json'
+    update_interval_minutes = 60
+    update_auto_apply_critical = $true
+    update_verify_hash = $true
+    update_verify_size = $true
+    update_max_retries = 3
+    update_timeout_seconds = 30
+    update_backup_retention = 10
+    update_notify_only = $false
+    update_proxy = ''
+    update_custom_headers = '{}'
+    update_allowed_branches = 'main,master'
+    update_minimum_interval_seconds = 300
+}
+
+# Resolve effective config: defaults -> config file -> CLI override
+function Get-UpdateConfig {
+    $cfg = $defaultConfig.Clone()
+    $saved = Get-ConfigValue 'update' $null
+    if ($saved -is [hashtable]) {
+        foreach ($k in $saved.Keys) { $cfg[$k] = $saved[$k] }
+    }
+    if ($Source) { $cfg.update_source = $Source }
+    if ($IntervalMinutes -gt 0) { $cfg.update_interval_minutes = $IntervalMinutes }
+    return $cfg
+}
+
+function Save-UpdateConfig {
+    param([hashtable]$cfg)
+    $saved = @{}
+    foreach ($k in $cfg.Keys) { $saved[$k] = $cfg[$k] }
+    Set-ConfigValue 'update' $saved
+}
+
+function Reset-UpdateConfig {
+    $cfg = @{ update = $defaultConfig.Clone() }
+    Save-Runtime $cfg
+    Write-Host "[UPDATER] Config reset to defaults" -ForegroundColor Yellow
+}
+
+function Show-UpdateConfig {
+    $cfg = Get-UpdateConfig
+    Write-Host "`n=== Update Configuration ===" -ForegroundColor Cyan
+    $cfg.Keys | Sort-Object | ForEach-Object {
+        $val = $cfg[$_]
+        if ($val -is [string] -and $val.Length -gt 60) { $val = $val.Substring(0,57) + '...' }
+        Write-Host ("  {0,-30} = {1}" -f $_, $val)
+    }
+    Write-Host ""
+}
+
+function Interactive-Configure {
+    $cfg = Get-UpdateConfig
+    Write-Host "`n=== Update Configuration Editor ===" -ForegroundColor Cyan
+    Write-Host "Press Enter to keep current value, type 'null' to clear`n"
+    $keys = @(
+        @{k='update_source'; desc='Manifest URL or local path'},
+        @{k='update_interval_minutes'; desc='Daemon check interval (minutes)'},
+        @{k='update_auto_apply_critical'; desc='Auto-apply critical updates (true/false)'},
+        @{k='update_verify_hash'; desc='Verify SHA256 hash (true/false)'},
+        @{k='update_verify_size'; desc='Verify file size (true/false)'},
+        @{k='update_max_retries'; desc='Max download retries'},
+        @{k='update_timeout_seconds'; desc='HTTP timeout seconds'},
+        @{k='update_backup_retention'; desc='Number of backups to keep'},
+        @{k='update_notify_only'; desc='Notify only, do not apply (true/false)'},
+        @{k='update_proxy'; desc='HTTP proxy URL (empty=none)'},
+        @{k='update_allowed_branches'; desc='Comma-separated allowed branches'},
+        @{k='update_minimum_interval_seconds'; desc='Minimum seconds between checks'}
+    )
+    foreach ($entry in $keys) {
+        $k = $entry.k
+        $desc = $entry.desc
+        $current = $cfg[$k]
+        $prompt = "  [$k] $desc`n    Current: $current`n    New value: "
+        Write-Host $prompt -NoNewline
+        $input = Read-Host
+        if ($input -eq 'null') {
+            $cfg.Remove($k)
+            Write-Host "    Cleared" -ForegroundColor Yellow
+        } elseif ($input -ne '') {
+            if ($current -is [int]) { $input = [int]$input }
+            elseif ($current -is [bool]) { $input = $input -eq 'true' }
+            $cfg[$k] = $input
+            Write-Host "    Set to: $input" -ForegroundColor Green
+        } else {
+            Write-Host "    Kept: $current" -ForegroundColor Gray
+        }
+    }
+    Save-UpdateConfig $cfg
+    Write-Host "`n[UPDATER] Configuration saved to runtime config`n" -ForegroundColor Green
+}
+
+$cfg = Get-UpdateConfig
+$effectiveSource = $cfg.update_source
+$effectiveInterval = $cfg.update_interval_minutes
 
 # Ensure directories
 foreach ($d in @($RollbackDir, (Split-Path $UpdateLog -Parent))) {
@@ -62,12 +173,12 @@ function Get-LocalVersion {
 
 function Get-RemoteManifest {
     $manifest = $null
-    $isRemote = $Source -match '^https?://'
+    $isRemote = $effectiveSource -match '^https?://'
 
     if ($isRemote) {
         try {
-            Write-UpdateLog "Fetching manifest from $Source"
-            $manifest = Invoke-RestMethod -Uri $Source -TimeoutSec 15 -ErrorAction Stop
+            Write-UpdateLog "Fetching manifest from $effectiveSource"
+            $manifest = Invoke-RestMethod -Uri $effectiveSource -TimeoutSec $cfg.update_timeout_seconds -ErrorAction Stop
             $manifest | ConvertTo-Json -Depth 5 | Set-Content $ManifestCache -Encoding UTF8
             Write-UpdateLog "Manifest fetched successfully"
         } catch {
@@ -86,16 +197,16 @@ function Get-RemoteManifest {
             }
         }
     } else {
-        if (Test-Path $Source) {
+        if (Test-Path $effectiveSource) {
             try {
-                $manifest = Get-Content $Source -Raw | ConvertFrom-Json
-                Write-UpdateLog "Loaded local manifest from $Source"
+                $manifest = Get-Content $effectiveSource -Raw | ConvertFrom-Json
+                Write-UpdateLog "Loaded local manifest from $effectiveSource"
             } catch {
                 Write-UpdateLog "Failed to load local manifest: $_" -Level 'ERROR'
                 return $null
             }
         } else {
-            Write-UpdateLog "Local manifest not found: $Source" -Level 'ERROR'
+            Write-UpdateLog "Local manifest not found: $effectiveSource" -Level 'ERROR'
             return $null
         }
     }
@@ -357,12 +468,12 @@ function Invoke-Update {
 }
 
 function Start-UpdateDaemon {
-    Write-UpdateLog "Update daemon started (interval: ${IntervalMinutes}m)"
+    Write-UpdateLog "Update daemon started (interval: ${effectiveInterval}m)"
     while ($true) {
         try {
             $updateInfo = Check-ForUpdates
             if ($updateInfo.available) {
-                if ($updateInfo.critical) {
+                if ($updateInfo.critical -and $cfg.update_auto_apply_critical) {
                     Write-UpdateLog "Critical update available! Applying..." -Level 'WARN'
                     $applied = Invoke-Update
                     if ($applied) {
@@ -378,7 +489,7 @@ function Start-UpdateDaemon {
         } catch {
             Write-UpdateLog "Daemon cycle error: $_" -Level 'ERROR'
         }
-        Start-Sleep -Seconds ($IntervalMinutes * 60)
+        Start-Sleep -Seconds ($effectiveInterval * 60)
     }
 }
 
@@ -388,7 +499,13 @@ function Start-UpdateDaemon {
 $localVer = Get-LocalVersion
 Write-Host "[UPDATER] Sovereign Self-Updater v$localVer" -ForegroundColor Cyan
 
-if ($Daemon) {
+if ($Configure) {
+    Interactive-Configure
+} elseif ($Status) {
+    Show-UpdateConfig
+} elseif ($Reset) {
+    Reset-UpdateConfig
+} elseif ($Daemon) {
     Start-UpdateDaemon
 } elseif ($CheckOnly) {
     $info = Check-ForUpdates
